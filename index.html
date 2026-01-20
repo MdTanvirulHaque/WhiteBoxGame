@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>White Box Game</title>
+<style>
+body {
+    margin: 0;
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    color: white;
+    font-family: Arial;
+}
+canvas {
+    background: #222;
+    border: 2px solid #555;
+}
+</style>
+</head>
+<body>
+
+<div>
+    <h3 align="center">LEVEL <span id="level">1</span></h3>
+    <canvas id="game" width="960" height="540"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const levelText = document.getElementById("level");
+
+// Sizes
+const PLAYER_SIZE = 26;
+const GOAL_SIZE = 70;
+
+// Objects
+const player = { x: 30, y: 30, speed: 4 };
+let goal = {};
+let obstacles = [];
+let trail = [];
+let keys = {};
+let level = 0;
+let attracting = false;
+
+// Input
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+// Utils
+function rectsOverlap(a,b){
+    return a.x < b.x + b.w &&
+           a.x + a.w > b.x &&
+           a.y < b.y + b.h &&
+           a.y + a.h > b.y;
+}
+
+// Random level generation
+function generateLevel() {
+    player.x = 30;
+    player.y = 30;
+    trail = [];
+    attracting = false;
+
+    goal = {
+        x: Math.random() * (canvas.width - GOAL_SIZE - 150) + 120,
+        y: Math.random() * (canvas.height - GOAL_SIZE - 120) + 80
+    };
+
+    obstacles = [];
+    let count = 4 + Math.floor(Math.random() * 5);
+
+    while (obstacles.length < count) {
+        let o = {
+            x: Math.random() * (canvas.width - 120),
+            y: Math.random() * (canvas.height - 120),
+            w: Math.random() > 0.5 ? 120 : 24,
+            h: Math.random() > 0.5 ? 120 : 24
+        };
+
+        let playerSafe = {x:0,y:0,w:120,h:120};
+        let goalSafe = {x:goal.x-40,y:goal.y-40,w:GOAL_SIZE+80,h:GOAL_SIZE+80};
+
+        if (
+            rectsOverlap(o, playerSafe) ||
+            rectsOverlap(o, goalSafe) ||
+            obstacles.some(e => rectsOverlap(o,e))
+        ) continue;
+
+        obstacles.push(o);
+    }
+
+    levelText.textContent = level + 1;
+}
+
+// Update
+function update() {
+    let ox = player.x;
+    let oy = player.y;
+
+    if (!attracting) {
+        if (keys.ArrowUp) player.y -= player.speed;
+        if (keys.ArrowDown) player.y += player.speed;
+        if (keys.ArrowLeft) player.x -= player.speed;
+        if (keys.ArrowRight) player.x += player.speed;
+    }
+
+    player.x = Math.max(0, Math.min(canvas.width - PLAYER_SIZE, player.x));
+    player.y = Math.max(0, Math.min(canvas.height - PLAYER_SIZE, player.y));
+
+    obstacles.forEach(o => {
+        if (rectsOverlap(
+            {x:player.x,y:player.y,w:PLAYER_SIZE,h:PLAYER_SIZE},
+            o
+        )) {
+            player.x = ox;
+            player.y = oy;
+        }
+    });
+
+    // Goal attraction
+    let px = player.x + PLAYER_SIZE/2;
+    let py = player.y + PLAYER_SIZE/2;
+    let gx = goal.x + GOAL_SIZE/2;
+    let gy = goal.y + GOAL_SIZE/2;
+
+    let dx = gx - px;
+    let dy = gy - py;
+    let dist = Math.hypot(dx, dy);
+
+    if (dist < 45) {
+        attracting = true;
+        player.x += dx * 0.08;
+        player.y += dy * 0.08;
+    }
+
+    // Complete level
+    if (
+        player.x > goal.x &&
+        player.y > goal.y &&
+        player.x + PLAYER_SIZE < goal.x + GOAL_SIZE &&
+        player.y + PLAYER_SIZE < goal.y + GOAL_SIZE
+    ) {
+        level++;
+        generateLevel();
+    }
+
+    // Trail
+    trail.push({x:player.x,y:player.y});
+    if (trail.length > 12) trail.shift();
+}
+
+// Draw
+function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Goal
+    ctx.fillStyle = "lime";
+    ctx.fillRect(goal.x, goal.y, GOAL_SIZE, GOAL_SIZE);
+
+    // Obstacles
+    ctx.fillStyle = "#ff4444";
+    obstacles.forEach(o => ctx.fillRect(o.x, o.y, o.w, o.h));
+
+    // Trail
+    ctx.fillStyle = "rgba(255,255,255,0.25)";
+    trail.forEach(t => ctx.fillRect(t.x, t.y, PLAYER_SIZE, PLAYER_SIZE));
+
+    // Player
+    ctx.fillStyle = "white";
+    ctx.fillRect(player.x, player.y, PLAYER_SIZE, PLAYER_SIZE);
+}
+
+// Loop
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+// Start
+generateLevel();
+loop();
+</script>
+
+</body>
+</html>
